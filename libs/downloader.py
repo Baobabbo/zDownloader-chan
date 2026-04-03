@@ -1,12 +1,62 @@
 import os
-from bs4 import BeautifulSoup
-import requests
-from threading import Thread
+import platform
+import re
 import time
+from io import BytesIO
+from threading import Thread
 
+import customtkinter
 import httpx
+import requests
+from bs4 import BeautifulSoup
+from PIL import Image
 
 WEBSITE = "https://www.animeworld.so"
+
+
+def sanitize_filename(name):
+  """
+  Sanitizza il nome del file per renderlo compatibile sia in ambiente Windows che Linux/POSIX.
+
+  - Su Windows: sostituisce caracteri vietati (< > : " | ? *) con underscore
+  - Su Linux/macOS: sostituisce lo slash (/) con underscore
+  - Rimuove spazi iniziali/finali e punti finali problematici
+  - Preserva l'estensione durante il troncamento
+  - Limita la lunghezza a 255 caratteri (limite standard ext4/NTFS)
+
+  Args:
+      name (str): Nome del file da sanitizzare
+
+  Returns:
+      str: Nome del file sanitizzato e sicuro per il filesystem
+  """
+
+  if platform.system() == 'Windows':
+    # Su Windows: sostituisce i caratteri non validi con underscore
+    name = re.sub(r'[<>:"|?*]', ' ', name)
+  else:
+    # Su Linux/macOS: sostituisce lo slash con underscore
+    name = re.sub(r'[/]', ' ', name)
+
+  # Rimuove spazi iniziali e finali
+  name = name.strip()
+
+  # Rimuove punti finali (non validi come ultimo carattere di nome file su Windows)
+  name = name.rstrip('.')
+
+  # Limita la lunghezza a 255 caratteri (limite standard per ext4, NTFS, etc.)
+  if len(name) > 255:
+    # Preserva l'estensione se presente
+    if '.' in name:
+      parts = name.rsplit('.', 1)
+      base = parts[0]
+      ext = '.' + parts[1]
+      max_base_len = 255 - len(ext)
+      name = base[:max_base_len] + ext
+    else:
+      name = name[:255]
+
+  return name
 
 def generate_client():
   session = httpx.Client()
@@ -43,7 +93,7 @@ def download_chunk(url, start, end, chunk_num, output_folder, progress_dict):
   headers = {'Range': f'bytes={start}-{end}'}
   response = requests.get(url, headers=headers, stream=True)
   chunk_path = os.path.join(output_folder, f"chunk_{chunk_num}.tmp")
-  
+
   total_downloaded = 0
   with open(chunk_path, "wb") as f:
     for data in response.iter_content(chunk_size=8192):
@@ -71,7 +121,10 @@ def download_file_multithread(url, output_file, num_threads=5, update_ui_callbac
 
   file_size = int(response.headers['Content-Length'])
   chunk_size = file_size // num_threads.get()
+
+  output_file = sanitize_filename(output_file)
   output_folder = os.path.dirname(output_file)
+
   os.makedirs(output_folder, exist_ok=True)
 
   # Dizionario per tracciare i progressi di ogni thread
@@ -113,12 +166,6 @@ def download_file_multithread(url, output_file, num_threads=5, update_ui_callbac
     update_ui_callback(100, file_size, file_size, speed, 0)  # Final update to 100%
 
   print(f"\nDownload completato. File salvato in: {output_file}")
-
-import re
-import customtkinter
-import requests
-from PIL import Image, ImageTk
-from io import BytesIO
 
 def get_anime_info(name, jname):
   s = generate_client()
