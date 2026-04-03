@@ -14,37 +14,29 @@ from PIL import Image
 WEBSITE = "https://www.animeworld.so"
 
 
-def sanitize_filename(name):
+def sanitize_filename(name: str) -> str:
   """
-  Sanitizza il nome del file per renderlo compatibile sia in ambiente Windows che Linux/POSIX.
+  Funzione di sanitizzazione del nome del file per garantire compatibilità:
 
-  - Su Windows: sostituisce caracteri vietati (< > : " | ? *) con underscore
-  - Su Linux/macOS: sostituisce lo slash (/) con underscore
-  - Rimuove spazi iniziali/finali e punti finali problematici
+  - Su Windows: sostituisce caratteri vietati (< > : " | ? *) con spazio (" ")
+  - Rimuove spazi iniziali/finali e punti finali
   - Preserva l'estensione durante il troncamento
   - Limita la lunghezza a 255 caratteri (limite standard ext4/NTFS)
 
   Args:
-      name (str): Nome del file da sanitizzare
+      name (str): Nome del file da sanitizzare (al momento pathstring relativo)
 
   Returns:
-      str: Nome del file sanitizzato e sicuro per il filesystem
   """
 
   if platform.system() == 'Windows':
-    # Su Windows: sostituisce i caratteri non validi con underscore
     name = re.sub(r'[<>:"|?*]', ' ', name)
-  else:
-    # Su Linux/macOS: sostituisce lo slash con underscore
-    name = re.sub(r'[/]', ' ', name)
 
-  # Rimuove spazi iniziali e finali
   name = name.strip()
 
   # Rimuove punti finali (non validi come ultimo carattere di nome file su Windows)
   name = name.rstrip('.')
 
-  # Limita la lunghezza a 255 caratteri (limite standard per ext4, NTFS, etc.)
   if len(name) > 255:
     # Preserva l'estensione se presente
     if '.' in name:
@@ -202,7 +194,7 @@ class DownloadPopup(customtkinter.CTkToplevel):
     self.storia = anime_parsed["story"]
     self.title(f"Download di {self.it_title}")
     self.setup_ui()
-  
+
   def setup_ui(self):
     frame = customtkinter.CTkFrame(self)
     frame.pack(padx=10, pady=10, fill="both", expand=True)
@@ -252,7 +244,7 @@ class DownloadPopup(customtkinter.CTkToplevel):
 
     self.download_button = customtkinter.CTkButton(frame, text="Scarica Episodi", command=self.start_download)
     self.download_button.grid(row=15, column=1, sticky="w", pady=10)
-    
+
     self.threads_label = customtkinter.CTkLabel(frame, text="Threads:", font=("Arial", 12))
     self.threads_label.grid(row=15, column=0, sticky="w", pady=10, padx=10)
 
@@ -290,7 +282,6 @@ class DownloadPopup(customtkinter.CTkToplevel):
                 episodes.append(link)
     return episodes
 
-  
   def download_episodes(self, link, name, year, episode_number=0):
     episodes = self.get_episodes(link)
     for episode_link in episodes:
@@ -306,7 +297,7 @@ class DownloadPopup(customtkinter.CTkToplevel):
     self.progress_bar.set(episode_number / self.episodi)
     if episode_number == self.episodi:
       self.download_button.configure(text="Download completato", state="disabled")
-  
+
   def update_episode_progress(self, percentage, downloaded, file_size, speed, remaining_time):
     self.episode_progress_label.configure(text=f"Progresso episodio: {percentage:.0f}%\nVelocità: {speed / (1024 * 1024):.2f} MB/s\nTempo rimanente: {remaining_time:.2f} s\nScaricato {downloaded / (1024 * 1024):.2f} MB di {file_size / (1024 * 1024):.2f} MB")
     self.episode_progress_bar.set(percentage / 100)
